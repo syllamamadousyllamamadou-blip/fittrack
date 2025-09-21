@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIT TRACK - Gestion de Salle de Sport</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/phosphor-icons/1.4.2/css/phosphor.min.css" rel="stylesheet">
+    <style>
+        @media print {
+            body.printing #app, body.printing .modal-buttons {
+                display: none;
+            }
+            body.printing #card-modal {
+                position: static;
+                display: flex;
+                background: none;
+                box-shadow: none;
+                padding: 0;
+            }
+            body.printing #card-display-area {
+                border: 2px solid black;
+            }
+        }
+        #print-area { display: none; }
+        .spinner {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans">
+
+    <!-- Zone d'impression (cachée par défaut) -->
+    <div id="print-area"></div>
+
+    <!-- Conteneur principal de l'application -->
+    <div id="app" class="max-w-4xl mx-auto p-4 md:p-6">
+
+        <!-- Vue de connexion -->
+        <div id="login-view">
+            <div class="bg-white p-8 rounded-2xl shadow-lg max-w-sm mx-auto mt-20">
+                <div class="flex items-center justify-center mb-6">
+                    <i class="ph-bold ph-barbell text-5xl text-blue-600"></i>
+                    <h1 class="text-3xl font-bold ml-3">FIT TRACK</h1>
+                </div>
+                <h2 class="text-xl font-semibold text-center text-slate-600 mb-6">Connexion Gérant</h2>
+                <div class="space-y-4">
+                    <input type="email" id="email-input" placeholder="Adresse e-mail" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="password" id="password-input" placeholder="Mot de passe" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button id="login-button" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-colors duration-300 flex justify-center items-center">
+                        <span class="btn-text">Connexion</span>
+                        <i class="ph-bold ph-circle-notch spinner text-2xl hidden"></i>
+                    </button>
+                    <p id="login-error" class="text-red-500 text-sm text-center"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Vue principale de l'application (cachée par défaut) -->
+        <div id="main-view" class="hidden">
+            <!-- Header -->
+            <header class="flex justify-between items-center mb-6">
+                 <div class="flex items-center">
+                    <i class="ph-bold ph-barbell text-4xl text-blue-600"></i>
+                    <h1 class="text-2xl md:text-3xl font-bold ml-3">FIT TRACK</h1>
+                </div>
+                 <div class="text-right">
+                    <p id="user-email" class="text-sm text-slate-500"></p>
+                    <button id="logout-button" class="text-sm font-semibold text-red-600 hover:underline">
+                        Déconnexion
+                    </button>
+                </div>
+            </header>
+
+            <!-- Navigation -->
+            <nav class="flex space-x-2 bg-slate-200 p-1 rounded-lg mb-6">
+                <button data-view="dashboard" class="nav-button flex-1 py-2 px-4 rounded-md font-semibold bg-white text-blue-600 shadow">
+                    <i class="ph ph-gauge mr-1"></i> Tableau de Bord
+                </button>
+                <button data-view="members" class="nav-button flex-1 py-2 px-4 rounded-md font-semibold text-slate-600">
+                    <i class="ph ph-users mr-1"></i> Membres
+                </button>
+                <button data-view="finance" class="nav-button flex-1 py-2 px-4 rounded-md font-semibold text-slate-600">
+                    <i class="ph ph-chart-line mr-1"></i> Finances
+                </button>
+            </nav>
+
+            <!-- Section Tableau de Bord -->
+            <div id="dashboard-section">
+                <h2 class="text-2xl font-bold mb-4">Vue d'Ensemble</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-xl shadow">
+                        <h3 class="font-semibold text-slate-500 flex items-center"><i class="ph ph-user-circle-check text-green-500 mr-2"></i>Membres Actifs</h3>
+                        <p id="db-active-members" class="text-3xl font-bold mt-2">0</p>
+                    </div>
+                     <div class="bg-white p-4 rounded-xl shadow">
+                        <h3 class="font-semibold text-slate-500 flex items-center"><i class="ph ph-user-circle-gear text-orange-500 mr-2"></i>Expire Bientôt</h3>
+                        <p id="db-expiring-soon" class="text-3xl font-bold mt-2">0</p>
+                    </div>
+                     <div class="bg-white p-4 rounded-xl shadow">
+                        <h3 class="font-semibold text-slate-500 flex items-center"><i class="ph ph-user-circle-plus text-blue-500 mr-2"></i>Nouveaux ce Mois-ci</h3>
+                        <p id="db-new-this-month" class="text-3xl font-bold mt-2">0</p>
+                    </div>
+                </div>
+                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-xl shadow">
+                        <h3 class="font-semibold text-slate-500">Revenu (Aujourd'hui)</h3>
+                        <p id="db-revenue-today" class="text-2xl font-bold">0 FCFA</p>
+                    </div>
+                     <div class="bg-white p-4 rounded-xl shadow">
+                        <h3 class="font-semibold text-slate-500">Revenu (Cette Semaine)</h3>
+                        <p id="db-revenue-week" class="text-2xl font-bold">0 FCFA</p>
+                    </div>
+                     <div class="bg-white p-4 rounded-xl shadow">
+                        <h3 class="font-semibold text-slate-500">Revenu (Ce Mois-ci)</h3>
+                        <p id="db-revenue-month" class="text-2xl font-bold">0 FCFA</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section Membres -->
+            <div id="members-section" class="hidden">
+                <!-- Actions -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="relative">
+                        <input type="text" id="search-input" placeholder="Rechercher par nom ou téléphone..." class="w-full px-4 py-3 pl-10 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <button id="scan-qr-button" class="w-full bg-slate-800 text-white font-bold py-3 rounded-lg hover:bg-slate-900 transition-colors flex items-center justify-center">
+                            <i class="ph-bold ph-qr-code text-2xl mr-2"></i> Scanner
+                        </button>
+                        <button id="add-member-button" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
+                           <i class="ph-bold ph-plus text-2xl mr-2"></i> Ajouter
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Filtres de statut -->
+                <div class="flex space-x-2 bg-slate-200 p-1 rounded-lg mb-4">
+                    <button data-filter="all" class="filter-btn flex-1 py-1 px-3 rounded-md font-semibold bg-blue-600 text-white shadow">Tous</button>
+                    <button data-filter="active" class="filter-btn flex-1 py-1 px-3 rounded-md font-semibold text-slate-700">Actifs</button>
+                    <button data-filter="expiring" class="filter-btn flex-1 py-1 px-3 rounded-md font-semibold text-slate-700">Expire Bientôt</button>
+                    <button data-filter="expired" class="filter-btn flex-1 py-1 px-3 rounded-md font-semibold text-slate-700">Expirés</button>
+                </div>
+
+
+                <!-- Liste des membres -->
+                <div class="bg-white p-4 rounded-2xl shadow-lg min-h-[300px]">
+                    <div id="member-list-container" class="space-y-3">
+                         <!-- Les membres seront injectés ici -->
+                    </div>
+                     <p id="no-members-message" class="text-center text-slate-500 py-10 hidden">Aucun membre trouvé.</p>
+                     <div id="loader" class="text-center text-slate-500 py-10">
+                        <i class="ph-bold ph-circle-notch text-4xl animate-spin text-blue-500"></i>
+                        <p>Chargement des données...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section Finances -->
+            <div id="finance-section" class="hidden">
+                 <!-- Rapports -->
+                <div class="bg-white p-4 rounded-xl shadow mb-6">
+                    <h3 class="font-bold text-lg mb-4">Télécharger un Rapport</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                        <div class="md:col-span-1">
+                            <label for="report-type" class="text-sm font-medium">Type</label>
+                            <select id="report-type" class="w-full mt-1 p-2 border rounded-md">
+                                <option value="payments">Financier</option>
+                                <option value="members">Liste des Membres</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-1">
+                            <label for="report-start-date" class="text-sm font-medium">Début</label>
+                            <input type="date" id="report-start-date" class="w-full mt-1 p-2 border rounded-md">
+                        </div>
+                        <div class="md:col-span-1">
+                            <label for="report-end-date" class="text-sm font-medium">Fin</label>
+                            <input type="date" id="report-end-date" class="w-full mt-1 p-2 border rounded-md">
+                        </div>
+                        <div class="md:col-span-1">
+                            <button id="download-report-button" class="w-full bg-emerald-600 text-white font-bold py-2 rounded-lg hover:bg-emerald-700 transition-colors flex items-center justify-center">
+                                <i class="ph ph-download-simple mr-2"></i> Exporter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Transactions récentes -->
+                <div class="bg-white p-4 rounded-xl shadow mb-6">
+                     <h3 id="transactions-title" class="font-bold text-lg mb-4 cursor-pointer" title="Cliquez 5 fois pour afficher les options avancées">Transactions Récentes</h3>
+                     <div id="transactions-list" class="space-y-2 max-h-96 overflow-y-auto">
+                        <!-- Les transactions seront injectées ici -->
+                     </div>
+                     <p id="no-transactions-message" class="text-center text-slate-500 py-10 hidden">Aucune transaction.</p>
+                </div>
+                <!-- Zone de Danger -->
+                <div id="danger-zone" class="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg shadow hidden">
+                    <h3 class="font-bold text-lg text-red-800 mb-2">Zone de Danger</h3>
+                    <p class="text-red-700 mb-4">Cette action est irréversible et supprimera toutes les données de l'application (membres et transactions).</p>
+                    <button id="reset-app-button" class="bg-red-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center">
+                        <i class="ph-bold ph-warning mr-2"></i> Réinitialiser l'Application
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modals (cachées par défaut) -->
+
+    <!-- Modal: Ajouter/Modifier Membre -->
+    <div id="member-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-slate-50 rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="modal-title" class="text-2xl font-bold">Ajouter un Membre</h2>
+                <button id="close-modal-button" class="text-slate-500 hover:text-slate-800"><i class="ph-bold ph-x text-2xl"></i></button>
+            </div>
+            <form id="member-form" class="space-y-4">
+                <input type="hidden" id="member-id">
+                <h3 class="font-semibold border-b pb-2">Informations de Base</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="member-firstname" placeholder="Prénom" class="w-full p-2 border rounded-md" required>
+                    <input type="text" id="member-lastname" placeholder="Nom" class="w-full p-2 border rounded-md" required>
+                    <input type="tel" id="member-phone" placeholder="Téléphone" class="w-full p-2 border rounded-md" required>
+                    <input type="email" id="member-email" placeholder="Email (optionnel)" class="w-full p-2 border rounded-md">
+                </div>
+
+                <div id="new-member-fields">
+                    <h3 class="font-semibold border-b pb-2 pt-4">Type d'Adhésion</h3>
+                    <div id="member-type-container" class="flex bg-slate-200 p-1 rounded-lg">
+                         <button type="button" id="type-subscription" class="member-type-btn flex-1 p-2 rounded-md font-semibold bg-white text-blue-600 shadow">Abonnement</button>
+                         <button type="button" id="type-session" class="member-type-btn flex-1 p-2 rounded-md font-semibold text-slate-600">Carnet de Séances</button>
+                    </div>
+                    <input type="hidden" id="member-type" value="subscription">
+
+                    <!-- Champs pour Abonnement -->
+                    <div id="subscription-fields">
+                        <label for="subscription-duration" class="font-medium">Durée (en mois)</label>
+                        <input type="number" id="subscription-duration" min="1" placeholder="Ex: 3" class="w-full mt-1 p-2 border rounded-md">
+                    </div>
+                    <!-- Champs pour Carnet de Séances -->
+                    <div id="session-fields" class="hidden">
+                        <label for="session-count" class="font-medium">Nombre de séances</label>
+                        <input type="number" id="session-count" min="1" placeholder="Ex: 10" class="w-full mt-1 p-2 border rounded-md">
+                    </div>
+                     <!-- Champ Montant (pour les nouveaux membres) -->
+                     <div id="amount-field-new">
+                        <label for="member-amount" class="font-medium">Montant Payé (FCFA)</label>
+                        <input type="number" id="member-amount" min="0" placeholder="Ex: 40000" class="w-full mt-1 p-2 border rounded-md" required>
+                    </div>
+                </div>
+
+                <h3 class="font-semibold border-b pb-2 pt-4">Informations d'Urgence</h3>
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="member-emergency-name" placeholder="Contact d'urgence (nom)" class="w-full p-2 border rounded-md">
+                    <input type="tel" id="member-emergency-phone" placeholder="Contact d'urgence (tél)" class="w-full p-2 border rounded-md">
+                </div>
+                <textarea id="member-medical" placeholder="Antécédents médicaux, allergies..." class="w-full p-2 border rounded-md h-20"></textarea>
+                 <textarea id="member-notes" placeholder="Notes additionnelles..." class="w-full p-2 border rounded-md h-20"></textarea>
+                
+                <div class="flex gap-4 pt-4 border-t">
+                    <button type="button" id="cancel-form-button" class="flex-1 bg-slate-200 p-3 rounded-lg font-bold hover:bg-slate-300 transition-colors">Annuler</button>
+                    <button type="submit" id="submit-form-button" class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-colors flex justify-center items-center">
+                        <span class="btn-text">Enregistrer</span>
+                        <i class="ph-bold ph-circle-notch spinner text-2xl hidden"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Afficher Membre -->
+    <div id="view-member-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden z-50">
+         <div class="bg-white rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="view-modal-title" class="text-2xl font-bold truncate">Détails du Membre</h2>
+                <button id="close-view-modal-button" class="text-slate-500 hover:text-slate-800"><i class="ph-bold ph-x text-2xl"></i></button>
+            </div>
+            
+            <div id="view-member-content" class="space-y-4">
+                <!-- Contenu injecté par JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Confirmation PIN -->
+     <div id="pin-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 hidden z-[60]">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-sm">
+            <h2 class="text-xl font-bold text-center mb-2">Action Protégée</h2>
+            <p class="text-center text-slate-600 mb-6">Veuillez entrer le code superviseur pour continuer.</p>
+            <input type="password" id="pin-input" inputmode="numeric" class="w-full text-center text-2xl tracking-[.5em] p-3 border rounded-lg mb-4" maxlength="4">
+             <div class="grid grid-cols-2 gap-4">
+                <button id="pin-cancel" class="w-full bg-slate-200 p-3 rounded-lg font-bold">Annuler</button>
+                <button id="pin-confirm" class="w-full bg-blue-600 text-white p-3 rounded-lg font-bold">Confirmer</button>
+            </div>
+             <p id="pin-error" class="text-red-500 text-sm text-center mt-4"></p>
+        </div>
+    </div>
+
+    <!-- Modal: Scanner QR Code -->
+    <div id="qr-scanner-modal" class="fixed inset-0 bg-black bg-opacity-90 flex flex-col items-center justify-center p-4 hidden z-50">
+        <h2 class="text-2xl font-bold text-white mb-4">Scannez la carte de membre</h2>
+        <div id="qr-reader" class="w-full max-w-md bg-slate-700 rounded-lg overflow-hidden"></div>
+        <button id="close-scanner-button" class="mt-8 bg-white text-slate-800 font-bold py-3 px-6 rounded-lg">Fermer</button>
+    </div>
+
+    <!-- Modal pour afficher/télécharger/imprimer la carte -->
+    <div id="card-modal" class="fixed inset-0 bg-black bg-opacity-60 flex flex-col items-center justify-center p-4 hidden z-[70]">
+        <div class="bg-white p-6 rounded-2xl">
+            <div id="card-display-area" class="mb-6 p-4 bg-white">
+                <!-- La carte générée sera injectée ici -->
+            </div>
+            <div class="flex gap-4 modal-buttons">
+                <button id="close-card-modal-btn" class="flex-1 bg-slate-200 p-3 rounded-lg font-bold hover:bg-slate-300 transition-colors">Fermer</button>
+                <button id="download-card-btn" class="flex-1 bg-green-600 text-white p-3 rounded-lg font-bold hover:bg-green-700 transition-colors flex items-center justify-center"><i class="ph ph-download-simple mr-2"></i>Télécharger</button>
+                <button id="print-card-btn-action" class="flex-1 bg-blue-600 text-white p-3 rounded-lg font-bold hover:bg-blue-700 transition-colors flex items-center justify-center"><i class="ph ph-printer mr-2"></i>Imprimer</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- MODALS customisés (Alert, Confirm, Prompt) -->
+    <div id="alert-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden z-[80]">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-sm text-center">
+            <div id="alert-icon" class="mx-auto mb-4"></div>
+            <p id="alert-message" class="text-lg text-slate-700 mb-6"></p>
+            <button id="alert-ok" class="bg-blue-600 text-white font-bold py-2 px-8 rounded-lg hover:bg-blue-700 transition-colors">OK</button>
+        </div>
+    </div>
+    <div id="confirm-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden z-[80]">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-sm text-center">
+            <i class="ph-bold ph-question text-5xl text-amber-500 mx-auto mb-4"></i>
+            <p id="confirm-message" class="text-lg text-slate-700 mb-8"></p>
+            <div class="flex gap-4">
+                <button id="confirm-cancel" class="flex-1 bg-slate-200 p-3 rounded-lg font-bold hover:bg-slate-300 transition-colors">Annuler</button>
+                <button id="confirm-ok" class="flex-1 bg-blue-600 text-white p-3 rounded-lg font-bold hover:bg-blue-700 transition-colors">Confirmer</button>
+            </div>
+        </div>
+    </div>
+    <div id="prompt-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden z-[80]">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-sm">
+            <p id="prompt-message" class="font-semibold text-slate-700 mb-4"></p>
+            <input type="text" id="prompt-input" class="w-full p-3 border rounded-lg mb-6 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <div class="flex gap-4">
+                <button id="prompt-cancel" class="flex-1 bg-slate-200 p-3 rounded-lg font-bold hover:bg-slate-300 transition-colors">Annuler</button>
+                <button id="prompt-ok" class="flex-1 bg-blue-600 text-white p-3 rounded-lg font-bold hover:bg-blue-700 transition-colors">Valider</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, updateDoc, deleteDoc, query, orderBy, serverTimestamp, where, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- CONFIGURATION ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCvWaZP0moEZGNFfSRltvipPmU7-hbqrCI",
+            authDomain: "mr-sylla.firebaseapp.com",
+            projectId: "mr-sylla",
+            storageBucket: "mr-sylla.appspot.com",
+            messagingSenderId: "81332547054",
+            appId: "1:81332547054:web:6cda14f2abb6a4c52a72ff"
+        };
+        const SUPERVISOR_PIN = "5008";
+        
+        // --- DOM ELEMENTS ---
+        const loginView = document.getElementById('login-view');
+        const mainView = document.getElementById('main-view');
+        const memberModal = document.getElementById('member-modal');
+        const viewMemberModal = document.getElementById('view-member-modal');
+        const pinModal = document.getElementById('pin-modal');
+        const qrScannerModal = document.getElementById('qr-scanner-modal');
+        const cardModal = document.getElementById('card-modal');
+        const alertModal = document.getElementById('alert-modal');
+        const confirmModal = document.getElementById('confirm-modal');
+        const promptModal = document.getElementById('prompt-modal');
+        
+        let db, auth;
+        let currentUserId = null;
+        let allMembers = [];
+        let allPayments = [];
+        let pinResolve, alertResolve, confirmResolve, promptResolve;
+        let currentFilter = 'all';
+        let dangerZoneClickCount = 0;
+        let lastClickTimestamp = 0;
+        let unsubscribeMembers = () => {};
+        let unsubscribePayments = () => {};
+
+        // --- INITIALIZATION ---
+        function startApp() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                setupAuthObserver();
+                setupEventListeners();
+                console.log("Firebase initialized successfully.");
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                document.body.innerHTML = `<div class="p-8 bg-red-100 text-red-800 rounded-lg m-4"><strong>Erreur de Configuration Firebase.</strong><br>Veuillez vérifier votre objet de configuration Firebase dans le code source. Les détails de l'erreur sont dans la console.</div>`;
+            }
+        }
+
+        function setupAuthObserver() {
+            onAuthStateChanged(auth, user => {
+                if (user) {
+                    currentUserId = user.uid;
+                    document.getElementById('user-email').textContent = user.email;
+                    loginView.classList.add('hidden');
+                    mainView.classList.remove('hidden');
+                    listenToData();
+                } else {
+                    currentUserId = null;
+                    loginView.classList.remove('hidden');
+                    mainView.classList.add('hidden');
+                    unsubscribeData();
+                    resetUI();
+                }
+            });
+        }
+        
+        // --- DATA LISTENERS ---
+        function listenToData() {
+            if (!currentUserId) return;
+            listenToMembers();
+            listenToPayments();
+        }
+
+        function unsubscribeData() {
+            unsubscribeMembers();
+            unsubscribePayments();
+        }
+
+        function listenToMembers() {
+            unsubscribeMembers(); // Unsubscribe from previous listener
+            const membersCollection = collection(db, "gyms", currentUserId, "members");
+            const q = query(membersCollection);
+            unsubscribeMembers = onSnapshot(q, (snapshot) => {
+                if (snapshot.empty) {
+                    allMembers = [];
+                } else {
+                    let members = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    members.sort((a, b) => {
+                        const nameA = `${a.lastname || ''} ${a.firstname || ''}`.toLowerCase();
+                        const nameB = `${b.lastname || ''} ${b.firstname || ''}`.toLowerCase();
+                        if (nameA < nameB) return -1;
+                        if (nameA > nameB) return 1;
+                        return 0;
+                    });
+                    allMembers = members;
+                }
+                applyFilterAndRender();
+                updateDashboard();
+                document.getElementById('loader').classList.add('hidden');
+            }, (error) => {
+                console.error("Error listening to members:", error);
+                document.getElementById('loader').innerHTML = `<p class="text-red-500">Erreur de chargement des membres.</p>`;
+            });
+        }
+        
+        function listenToPayments() {
+            unsubscribePayments(); // Unsubscribe from previous listener
+            const paymentsCollection = collection(db, "gyms", currentUserId, "payments");
+            const q = query(paymentsCollection, orderBy("date_paiement", "desc"));
+            unsubscribePayments = onSnapshot(q, (snapshot) => {
+                 allPayments = snapshot.empty ? [] : snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                 updateFinanceDashboard();
+                 updateDashboard();
+                 renderTransactionsList(allPayments);
+            }, (error) => {
+                console.error("Error listening to payments:", error);
+            });
+        }
+
+        // --- RENDERING & UI ---
+        function resetUI() {
+            allMembers = [];
+            allPayments = [];
+            renderMemberList([]);
+            renderTransactionsList([]);
+            updateDashboard();
+            updateFinanceDashboard();
+            document.getElementById('email-input').value = '';
+            document.getElementById('password-input').value = '';
+        }
+
+        function applyFilterAndRender() {
+            let membersToRender = allMembers;
+            if (currentFilter !== 'all') {
+                membersToRender = allMembers.filter(member => {
+                    const statusKey = getMemberStatus(member).key;
+                    return statusKey === currentFilter;
+                });
+            }
+            renderMemberList(membersToRender);
+        }
+
+        function renderMemberList(members) {
+            const container = document.getElementById('member-list-container');
+            container.innerHTML = '';
+            const noMembersMsg = document.getElementById('no-members-message');
+            
+            if (members.length === 0) {
+                noMembersMsg.classList.remove('hidden');
+                noMembersMsg.textContent = allMembers.length > 0 ? "Aucun membre ne correspond à ce filtre." : "Aucun membre trouvé.";
+                return;
+            }
+            noMembersMsg.classList.add('hidden');
+            
+            members.forEach(member => {
+                const { status, color, text } = getMemberStatus(member);
+                const memberDiv = document.createElement('div');
+                memberDiv.className = `p-3 rounded-lg flex items-center justify-between cursor-pointer hover:bg-slate-100 transition-colors border-l-4 ${color}`;
+                memberDiv.innerHTML = `
+                    <div>
+                        <p class="font-bold text-lg">${member.firstname} ${member.lastname}</p>
+                        <p class="text-sm text-slate-500">${member.phone}</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-semibold text-sm ${text}">${status}</span>
+                    </div>
+                `;
+                memberDiv.onclick = () => showViewMemberModal(member.id);
+                container.appendChild(memberDiv);
+            });
+        }
+
+        function getMemberStatus(member) {
+             if (member.memberType === 'subscription') {
+                if (!member.date_fin_abonnement) return { key: 'expired', status: 'Incomplet', color: 'border-slate-400', text: 'text-slate-600' };
+                const endDate = member.date_fin_abonnement.toDate();
+                const now = new Date();
+                now.setHours(0,0,0,0);
+                const diffDays = Math.ceil((endDate.getTime() - now.getTime()) / (1000 * 3600 * 24));
+
+                if (diffDays < 0) return { key: 'expired', status: 'Expiré', color: 'border-red-500', text: 'text-red-600' };
+                if (diffDays <= 7) return { key: 'expiring', status: 'Expire Bientôt', color: 'border-orange-400', text: 'text-orange-500' };
+                return { key: 'active', status: 'Actif', color: 'border-green-500', text: 'text-green-600' };
+            } else if (member.memberType === 'session') {
+                const remaining = member.seances_restantes || 0;
+                if (remaining <= 0) return { key: 'expired', status: '0 Séance', color: 'border-red-500', text: 'text-red-600' };
+                return { key: 'active', status: `${remaining} Séances`, color: 'border-blue-500', text: 'text-blue-600' };
+            }
+            return { key: 'expired', status: 'N/A', color: 'border-slate-400', text: 'text-slate-600' };
+        }
+        
+        // --- EVENT LISTENERS ---
+        function setupEventListeners() {
+            // Login
+            document.getElementById('login-button').addEventListener('click', handleLogin);
+            document.getElementById('password-input').addEventListener('keypress', (e) => {
+                if(e.key === 'Enter') handleLogin();
+            });
+            document.getElementById('logout-button').addEventListener('click', handleLogout);
+
+            // Navigation
+            document.querySelectorAll('.nav-button').forEach(btn => {
+                btn.addEventListener('click', () => switchView(btn.dataset.view));
+            });
+
+            // Member actions
+            document.getElementById('add-member-button').addEventListener('click', showAddMemberModal);
+            document.getElementById('close-modal-button').addEventListener('click', () => memberModal.classList.add('hidden'));
+            document.getElementById('cancel-form-button').addEventListener('click', () => memberModal.classList.add('hidden'));
+            document.getElementById('member-form').addEventListener('submit', handleMemberFormSubmit);
+            document.getElementById('search-input').addEventListener('input', handleSearch);
+
+             // Member Type Switcher
+            document.getElementById('member-type-container').addEventListener('click', (e) => {
+                const btn = e.target.closest('.member-type-btn');
+                if (!btn || btn.disabled) return;
+
+                document.querySelectorAll('.member-type-btn').forEach(b => {
+                    b.classList.remove('bg-white', 'text-blue-600', 'shadow');
+                    b.classList.add('text-slate-600');
+                });
+                btn.classList.add('bg-white', 'text-blue-600', 'shadow');
+                btn.classList.remove('text-slate-600');
+                const type = btn.id === 'type-subscription' ? 'subscription' : 'session';
+                document.getElementById('member-type').value = type;
+                document.getElementById('subscription-fields').classList.toggle('hidden', type !== 'subscription');
+                document.getElementById('session-fields').classList.toggle('hidden', type === 'subscription');
+            });
+
+            // View Member Modal
+            document.getElementById('close-view-modal-button').addEventListener('click', () => viewMemberModal.classList.add('hidden'));
+
+            // PIN Modal
+            document.getElementById('pin-cancel').addEventListener('click', () => {
+                pinModal.classList.add('hidden');
+                if (pinResolve) pinResolve(false);
+            });
+            document.getElementById('pin-confirm').addEventListener('click', () => {
+                 const pinInput = document.getElementById('pin-input');
+                 if(pinInput.value === SUPERVISOR_PIN) {
+                    pinModal.classList.add('hidden');
+                    if (pinResolve) pinResolve(true);
+                 } else {
+                    document.getElementById('pin-error').textContent = "Code incorrect.";
+                    pinInput.classList.add('border-red-500');
+                 }
+            });
+
+            // Custom Modals
+            document.getElementById('alert-ok').addEventListener('click', () => { if (alertResolve) alertResolve(); });
+            document.getElementById('confirm-ok').addEventListener('click', () => { if (confirmResolve) confirmResolve(true); });
+            document.getElementById('confirm-cancel').addEventListener('click', () => { if (confirmResolve) confirmResolve(false); });
+            document.getElementById('prompt-ok').addEventListener('click', () => { if (promptResolve) promptResolve(document.getElementById('prompt-input').value); });
+            document.getElementById('prompt-cancel').addEventListener('click', () => { if (promptResolve) promptResolve(null); });
+
+
+            // QR Scanner
+            document.getElementById('scan-qr-button').addEventListener('click', startQrScanner);
+            document.getElementById('close-scanner-button').addEventListener('click', stopQrScanner);
+            
+            // Card Modal
+            document.getElementById('close-card-modal-btn').addEventListener('click', () => cardModal.classList.add('hidden'));
+
+            // Reports
+            document.getElementById('download-report-button').addEventListener('click', downloadReport);
+            
+            // Event Delegation for transaction deletion
+            document.getElementById('transactions-list').addEventListener('click', (e) => {
+                const deleteButton = e.target.closest('.delete-transaction-btn');
+                if (deleteButton) {
+                    const transactionId = deleteButton.dataset.id;
+                    deleteTransaction(transactionId);
+                }
+            });
+            
+            // Filter buttons
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('bg-blue-600', 'text-white', 'shadow');
+                        b.classList.add('text-slate-700');
+                    });
+                    btn.classList.add('bg-blue-600', 'text-white', 'shadow');
+                    btn.classList.remove('text-slate-700');
+                    currentFilter = btn.dataset.filter;
+                    applyFilterAndRender();
+                });
+            });
+            
+            // Reset App button
+            document.getElementById('reset-app-button').addEventListener('click', resetApplication);
+            
+            // Danger zone reveal
+            document.getElementById('transactions-title').addEventListener('click', handleDangerZoneClick);
+        }
+
+        // --- HANDLERS ---
+        async function handleLogin() {
+            const email = document.getElementById('email-input').value;
+            const password = document.getElementById('password-input').value;
+            const errorP = document.getElementById('login-error');
+            const loginButton = document.getElementById('login-button');
+            const btnText = loginButton.querySelector('.btn-text');
+            const spinner = loginButton.querySelector('.spinner');
+
+            loginButton.disabled = true;
+            btnText.classList.add('hidden');
+            spinner.classList.remove('hidden');
+            errorP.textContent = '';
+            
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                // onAuthStateChanged will handle UI switch
+            } catch (error) {
+                console.error("Login failed:", error.code);
+                if(error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+                    errorP.textContent = 'Email ou mot de passe incorrect.';
+                } else {
+                     errorP.textContent = 'Une erreur est survenue.';
+                }
+            } finally {
+                loginButton.disabled = false;
+                btnText.classList.remove('hidden');
+                spinner.classList.add('hidden');
+            }
+        }
+        
+        async function handleLogout() {
+            try {
+                await signOut(auth);
+                 // onAuthStateChanged will handle UI switch
+            } catch (error) {
+                console.error("Sign out failed:", error);
+            }
+        }
+
+        function switchView(viewName) {
+            document.querySelectorAll('.nav-button').forEach(btn => {
+                const isSelected = btn.dataset.view === viewName;
+                btn.classList.toggle('bg-white', isSelected);
+                btn.classList.toggle('text-blue-600', isSelected);
+                btn.classList.toggle('shadow', isSelected);
+                btn.classList.toggle('text-slate-600', !isSelected);
+            });
+             document.getElementById('dashboard-section').classList.toggle('hidden', viewName !== 'dashboard');
+             document.getElementById('members-section').classList.toggle('hidden', viewName !== 'members');
+             document.getElementById('finance-section').classList.toggle('hidden', viewName !== 'finance');
+        }
+
+        async function handleMemberFormSubmit(e) {
+            e.preventDefault();
+            if(!currentUserId) return;
+            const submitButton = document.getElementById('submit-form-button');
+            const btnText = submitButton.querySelector('.btn-text');
+            const spinner = submitButton.querySelector('.spinner');
+            
+            submitButton.disabled = true;
+            btnText.classList.add('hidden');
+            spinner.classList.remove('hidden');
+
+            const id = document.getElementById('member-id').value;
+
+            const memberData = {
+                firstname: document.getElementById('member-firstname').value.trim(),
+                lastname: document.getElementById('member-lastname').value.trim(),
+                phone: document.getElementById('member-phone').value.trim(),
+                email: document.getElementById('member-email').value.trim(),
+                emergency_name: document.getElementById('member-emergency-name').value.trim(),
+                emergency_phone: document.getElementById('member-emergency-phone').value.trim(),
+                medical_info: document.getElementById('member-medical').value.trim(),
+                notes: document.getElementById('member-notes').value.trim(),
+            };
+
+            const membersCollection = collection(db, "gyms", currentUserId, "members");
+
+            try {
+                if (id) { // Editing existing member
+                     if(!await confirmWithPin()) return;
+                     const memberDoc = doc(db, "gyms", currentUserId, "members", id);
+                     await updateDoc(memberDoc, memberData);
+                     await showAlert('Membre mis à jour avec succès !', 'success');
+
+                } else { // Adding new member
+                    const memberType = document.getElementById('member-type').value;
+                    memberData.memberType = memberType;
+                    let endDate;
+                    if (memberType === 'subscription') {
+                        const duration = parseInt(document.getElementById('subscription-duration').value, 10);
+                        if (isNaN(duration) || duration <= 0) { await showAlert("Veuillez entrer une durée d'abonnement valide.", 'error'); return; }
+                        endDate = new Date();
+                        endDate.setMonth(endDate.getMonth() + duration);
+                        memberData.date_fin_abonnement = endDate;
+                        memberData.seances_restantes = 0;
+                    } else {
+                        const sessions = parseInt(document.getElementById('session-count').value, 10);
+                        if (isNaN(sessions) || sessions <= 0) { await showAlert("Veuillez entrer un nombre de séances valide.", 'error'); return; }
+                        memberData.seances_restantes = sessions;
+                        memberData.date_fin_abonnement = null;
+                    }
+                    
+                    const amount = parseFloat(document.getElementById('member-amount').value);
+                    if (isNaN(amount) || amount < 0) { await showAlert("Veuillez entrer un montant valide.", 'error'); return; }
+
+                    const newMemberRef = await addDoc(membersCollection, {...memberData, createdAt: serverTimestamp()});
+
+                    const paymentDescription = memberType === 'subscription' 
+                        ? `Abonnement ${document.getElementById('subscription-duration').value} mois`
+                        : `Carnet de ${document.getElementById('session-count').value} séances`;
+                    
+                    await logPayment(newMemberRef.id, `${memberData.firstname} ${memberData.lastname}`, amount, paymentDescription);
+                    
+                    await showAlert('Membre ajouté avec succès !', 'success');
+                }
+                memberModal.classList.add('hidden');
+            } catch (error) {
+                console.error("Error saving member:", error);
+                await showAlert('Erreur lors de l\'enregistrement.', 'error');
+            } finally {
+                submitButton.disabled = false;
+                btnText.classList.remove('hidden');
+                spinner.classList.add('hidden');
+            }
+        }
+        
+        function handleSearch(e) {
+            const query = e.target.value.toLowerCase().trim();
+            if (!query) {
+                applyFilterAndRender();
+                return;
+            }
+            const filteredMembers = allMembers.filter(m => 
+                m.firstname.toLowerCase().includes(query) ||
+                m.lastname.toLowerCase().includes(query) ||
+                m.phone.includes(query)
+            );
+            renderMemberList(filteredMembers);
+        }
+
+        async function deleteMember(id) {
+            if(!currentUserId) return;
+            if (await confirmWithPin()) {
+                if (await showConfirm('Êtes-vous sûr de vouloir supprimer ce membre et toutes ses transactions ? Cette action est irréversible.')) {
+                    try {
+                        // 1. Find and delete all payments for this member
+                        const paymentsRef = collection(db, "gyms", currentUserId, "payments");
+                        const q = query(paymentsRef, where("membre_id", "==", id));
+                        const querySnapshot = await getDocs(q);
+                        
+                        const deletePromises = [];
+                        querySnapshot.forEach((doc) => {
+                            deletePromises.push(deleteDoc(doc.ref));
+                        });
+                        await Promise.all(deletePromises);
+
+                        // 2. Delete the member itself
+                        await deleteDoc(doc(db, "gyms", currentUserId, "members", id));
+                        
+                        await showAlert('Membre et transactions associées supprimés.', 'success');
+                        viewMemberModal.classList.add('hidden');
+                    } catch (error) {
+                        console.error("Error deleting member and payments: ", error);
+                        await showAlert('Erreur lors de la suppression.', 'error');
+                    }
+                }
+            }
+        }
+
+         async function renewSubscription(memberId, member) {
+            if(!currentUserId) return;
+            const months = await showPrompt("Combien de mois à ajouter ?", { defaultValue: "1", type: 'number' });
+            const duration = parseInt(months, 10);
+            if (months === null || isNaN(duration) || duration <= 0) return;
+            
+            const amount = await showPrompt(`Quel est le montant payé pour ${months} mois ?`, { type: 'number' });
+            const price = parseFloat(amount);
+            if (amount === null || isNaN(price) || price < 0) return;
+
+            let startDate = new Date();
+            if (member.date_fin_abonnement && member.date_fin_abonnement.toDate() > startDate) {
+                startDate = member.date_fin_abonnement.toDate();
+            }
+            
+            const newEndDate = new Date(startDate.getTime());
+            newEndDate.setMonth(newEndDate.getMonth() + duration);
+
+            try {
+                const memberDoc = doc(db, "gyms", currentUserId, "members", memberId);
+                await updateDoc(memberDoc, { date_fin_abonnement: newEndDate });
+                await logPayment(memberId, `${member.firstname} ${member.lastname}`, price, `Renouvellement ${duration} mois`);
+                await showAlert('Abonnement renouvelé !', 'success');
+                showViewMemberModal(memberId); // Refresh modal
+            } catch (error) {
+                console.error("Error renewing subscription: ", error);
+                await showAlert("Erreur lors du renouvellement.", 'error');
+            }
+        }
+        
+        async function addSessions(memberId, member) {
+            if(!currentUserId) return;
+            const sessions = await showPrompt("Combien de séances à ajouter ?", { defaultValue: "10", type: 'number' });
+            const count = parseInt(sessions, 10);
+            if (sessions === null || isNaN(count) || count <= 0) return;
+            
+            const amount = await showPrompt(`Quel est le montant payé pour ${sessions} séances ?`, { type: 'number' });
+            const price = parseFloat(amount);
+            if (amount === null || isNaN(price) || price < 0) return;
+
+            const newSessionCount = (member.seances_restantes || 0) + count;
+
+             try {
+                const memberDoc = doc(db, "gyms", currentUserId, "members", memberId);
+                await updateDoc(memberDoc, { seances_restantes: newSessionCount });
+                await logPayment(memberId, `${member.firstname} ${member.lastname}`, price, `Achat de ${count} séances`);
+                await showAlert('Séances ajoutées !', 'success');
+                showViewMemberModal(memberId); // Refresh modal
+            } catch (error) {
+                console.error("Error adding sessions: ", error);
+                await showAlert("Erreur lors de l'ajout de séances.", 'error');
+            }
+        }
+
+        async function deductSession(memberId, member) {
+             if(!currentUserId) return;
+             const currentSessions = member.seances_restantes || 0;
+             if(currentSessions <= 0) {
+                await showAlert("Le solde de séances est déjà à zéro.", 'info');
+                return;
+             }
+             if(await showConfirm(`Voulez-vous décompter 1 séance ? Solde actuel : ${currentSessions}`)){
+                 try {
+                    const memberDoc = doc(db, "gyms", currentUserId, "members", memberId);
+                    await updateDoc(memberDoc, { seances_restantes: currentSessions - 1 });
+                    await showAlert('Séance décomptée !', 'success');
+                    showViewMemberModal(memberId); // Refresh modal
+                } catch (error) {
+                    console.error("Error deducting session: ", error);
+                    await showAlert("Erreur lors du décompte.", 'error');
+                }
+             }
+        }
+
+        async function logPayment(memberId, memberName, amount, description) {
+            if(!currentUserId) return;
+            const paymentsCollection = collection(db, "gyms", currentUserId, "payments");
+            await addDoc(paymentsCollection, {
+                membre_id: memberId,
+                membre_nom_complet: memberName,
+                montant: amount,
+                description: description,
+                date_paiement: serverTimestamp()
+            });
+        }
+        
+        async function deleteTransaction(id) {
+            if(!currentUserId) return;
+            if (await confirmWithPin()) {
+                if (await showConfirm('Êtes-vous sûr de vouloir supprimer cette transaction ?')) {
+                    try {
+                        await deleteDoc(doc(db, "gyms", currentUserId, "payments", id));
+                        await showAlert('Transaction supprimée.', 'success');
+                    } catch (error) {
+                        console.error("Error deleting transaction: ", error);
+                        await showAlert('Erreur lors de la suppression.', 'error');
+                    }
+                }
+            }
+        }
+
+        async function resetApplication() {
+            if(!currentUserId) return;
+            if (await showConfirm("Êtes-vous ABSOLUMENT SÛR de vouloir réinitialiser l'application ? Toutes les données (membres et transactions) seront supprimées DÉFINITIVEMENT.")) {
+                if (await confirmWithPin()) {
+                    try {
+                        await showAlert("Suppression en cours...", "info");
+                        const batch = writeBatch(db);
+                        
+                        const paymentsRef = collection(db, "gyms", currentUserId, "payments");
+                        const paymentsSnapshot = await getDocs(paymentsRef);
+                        paymentsSnapshot.forEach(doc => batch.delete(doc.ref));
+                        
+                        const membersRef = collection(db, "gyms", currentUserId, "members");
+                        const membersSnapshot = await getDocs(membersRef);
+                        membersSnapshot.forEach(doc => batch.delete(doc.ref));
+                        
+                        await batch.commit();
+
+                        await showAlert("L'application a été réinitialisée avec succès.", "success");
+                    } catch (error) {
+                         console.error("Error resetting application: ", error);
+                         await showAlert('Une erreur est survenue lors de la réinitialisation.', 'error');
+                    }
+                }
+            }
+        }
+
+        function handleDangerZoneClick() {
+            const now = Date.now();
+            if (now - lastClickTimestamp > 1000) { // Reset if clicks are too slow
+                dangerZoneClickCount = 0;
+            }
+            lastClickTimestamp = now;
+            dangerZoneClickCount++;
+            if (dangerZoneClickCount >= 5) {
+                document.getElementById('danger-zone').classList.toggle('hidden');
+                dangerZoneClickCount = 0; // Reset after toggle
+            }
+        }
+
+
+        // --- MODALS & UI LOGIC ---
+        function showAddMemberModal() {
+            document.getElementById('member-form').reset();
+            document.getElementById('member-id').value = '';
+            document.getElementById('modal-title').textContent = 'Ajouter un Membre';
+            document.getElementById('new-member-fields').style.display = 'block';
+            memberModal.classList.remove('hidden');
+        }
+
+        function showEditMemberModal(member) {
+            document.getElementById('member-form').reset();
+            document.getElementById('modal-title').textContent = 'Modifier le Membre';
+            document.getElementById('member-id').value = member.id;
+            document.getElementById('member-firstname').value = member.firstname || '';
+            document.getElementById('member-lastname').value = member.lastname || '';
+            document.getElementById('member-phone').value = member.phone || '';
+            document.getElementById('member-email').value = member.email || '';
+            document.getElementById('member-emergency-name').value = member.emergency_name || '';
+            document.getElementById('member-emergency-phone').value = member.emergency_phone || '';
+            document.getElementById('member-medical').value = member.medical_info || '';
+            document.getElementById('member-notes').value = member.notes || '';
+            
+            document.getElementById('new-member-fields').style.display = 'none';
+
+            memberModal.classList.remove('hidden');
+        }
+
+        function showViewMemberModal(id) {
+            const member = allMembers.find(m => m.id === id);
+            if (!member) return;
+
+            const { status, color, text } = getMemberStatus(member);
+            const content = document.getElementById('view-member-content');
+
+            let subscriptionInfoHtml = '';
+            let actionButtonsHtml = '';
+
+            if (member.memberType === 'subscription') {
+                const endDate = member.date_fin_abonnement ? member.date_fin_abonnement.toDate().toLocaleDateString('fr-FR') : 'N/A';
+                subscriptionInfoHtml = `<div class="p-4 bg-slate-100 rounded-lg">
+                    <p class="text-sm text-slate-500">Abonnement</p>
+                    <p class="font-bold">Expire le : ${endDate}</p>
+                </div>`;
+                actionButtonsHtml = `<button id="renew-btn" class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-colors">Renouveler</button>`;
+            } else {
+                const remaining = member.seances_restantes || 0;
+                 subscriptionInfoHtml = `<div class="p-4 bg-slate-100 rounded-lg">
+                    <p class="text-sm text-slate-500">Carnet de séances</p>
+                    <p class="font-bold">Solde : ${remaining} séances</p>
+                </div>`;
+                actionButtonsHtml = `
+                <button id="deduct-btn" class="flex-1 bg-orange-500 text-white font-bold py-3 rounded-lg hover:bg-orange-600 transition-colors">Décompter 1 Séance</button>
+                <button id="add-sessions-btn" class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition-colors">Ajouter des Séances</button>
+                `;
+            }
+
+            content.innerHTML = `
+                <div class="flex items-start justify-between">
+                     <div>
+                        <h3 class="text-3xl font-bold">${member.firstname} ${member.lastname}</h3>
+                        <p class="text-slate-600">${member.phone}</p>
+                    </div>
+                    <div class="p-2 rounded-lg text-center ${color}">
+                        <span class="font-bold text-lg ${text}">${status}</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    ${subscriptionInfoHtml}
+                    <div class="p-4 bg-slate-100 rounded-lg">
+                        <p class="text-sm text-slate-500">Email</p>
+                        <p class="font-bold">${member.email || 'Non fourni'}</p>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-amber-100 rounded-lg">
+                     <h4 class="font-bold mb-2 text-amber-800">Contact d'Urgence</h4>
+                     <p><strong class="font-semibold">Nom:</strong> ${member.emergency_name || 'N/A'}</p>
+                     <p><strong class="font-semibold">Tél:</strong> ${member.emergency_phone || 'N/A'}</p>
+                </div>
+                 <div class="p-4 bg-slate-100 rounded-lg">
+                     <h4 class="font-bold mb-2">Infos Médicales & Notes</h4>
+                     <p class="whitespace-pre-wrap"><strong class="font-semibold">Médical:</strong> ${member.medical_info || 'N/A'}</p>
+                      <p class="whitespace-pre-wrap mt-2"><strong class="font-semibold">Notes:</strong> ${member.notes || 'N/A'}</p>
+                </div>
+
+                <div class="flex gap-4 pt-4 border-t mt-4">
+                    ${actionButtonsHtml}
+                </div>
+                <div class="flex gap-4 pt-4 border-t mt-4">
+                    <button id="show-card-btn" class="flex-1 bg-slate-600 text-white font-bold py-3 rounded-lg hover:bg-slate-700">Afficher Carte</button>
+                    <button id="edit-btn" class="flex-1 bg-slate-200 font-bold py-3 rounded-lg hover:bg-slate-300">Modifier</button>
+                    <button id="delete-btn" class="flex-1 bg-red-100 text-red-700 font-bold py-3 rounded-lg hover:bg-red-200">Supprimer</button>
+                </div>
+            `;
+
+            document.getElementById('edit-btn').onclick = () => { viewMemberModal.classList.add('hidden'); showEditMemberModal(member); };
+            document.getElementById('delete-btn').onclick = () => deleteMember(id);
+            document.getElementById('show-card-btn').onclick = () => showMemberCard(member);
+
+            if (member.memberType === 'subscription') {
+                document.getElementById('renew-btn').onclick = () => renewSubscription(id, member);
+            } else {
+                document.getElementById('add-sessions-btn').onclick = () => addSessions(id, member);
+                document.getElementById('deduct-btn').onclick = () => deductSession(id, member);
+            }
+
+            document.getElementById('view-modal-title').textContent = `${member.firstname} ${member.lastname}`;
+            viewMemberModal.classList.remove('hidden');
+        }
+
+        function confirmWithPin() {
+            return new Promise((resolve) => {
+                pinResolve = resolve;
+                const pinInput = document.getElementById('pin-input');
+                pinInput.value = '';
+                pinInput.classList.remove('border-red-500');
+                document.getElementById('pin-error').textContent = '';
+                pinModal.classList.remove('hidden');
+                pinInput.focus();
+            });
+        }
+        
+        // --- CUSTOM MODALS LOGIC ---
+        function showAlert(message, type = 'info') { // types: 'info', 'success', 'error'
+            return new Promise(resolve => {
+                alertResolve = resolve;
+                document.getElementById('alert-message').textContent = message;
+                const iconDiv = document.getElementById('alert-icon');
+                if (type === 'success') {
+                    iconDiv.innerHTML = `<i class="ph-bold ph-check-circle text-5xl text-green-500"></i>`;
+                } else if (type === 'error') {
+                    iconDiv.innerHTML = `<i class="ph-bold ph-x-circle text-5xl text-red-500"></i>`;
+                } else {
+                    iconDiv.innerHTML = `<i class="ph-bold ph-info text-5xl text-blue-500"></i>`;
+                }
+                alertModal.classList.remove('hidden');
+            }).then(() => {
+                alertModal.classList.add('hidden');
+            });
+        }
+
+        function showConfirm(message) {
+            return new Promise(resolve => {
+                confirmResolve = resolve;
+                document.getElementById('confirm-message').textContent = message;
+                confirmModal.classList.remove('hidden');
+            }).then(result => {
+                confirmModal.classList.add('hidden');
+                return result;
+            });
+        }
+
+        function showPrompt(message, options = {}) {
+            const { defaultValue = '', type = 'text' } = options;
+            return new Promise(resolve => {
+                promptResolve = resolve;
+                document.getElementById('prompt-message').textContent = message;
+                const input = document.getElementById('prompt-input');
+                input.type = type;
+                input.value = defaultValue;
+                promptModal.classList.remove('hidden');
+                input.focus();
+                input.select();
+            }).then(result => {
+                promptModal.classList.add('hidden');
+                return result;
+            });
+        }
+
+        // --- QR CODE & CARD ---
+        let html5QrCode = null;
+        function startQrScanner() {
+            qrScannerModal.classList.remove('hidden');
+            html5QrCode = new Html5Qrcode("qr-reader");
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+            const qrCodeSuccessCallback = async (decodedText, decodedResult) => {
+                stopQrScanner();
+                const member = allMembers.find(m => m.id === decodedText);
+                if(member) {
+                    showViewMemberModal(member.id);
+                } else {
+                    await showAlert("Membre non trouvé avec ce QR code.", "error");
+                }
+            };
+            html5QrCode.start({ facingMode: "environment" }, config, qrCodeSuccessCallback)
+            .catch(err => console.log(`Unable to start scanning, error=${err}`));
+        }
+
+        function stopQrScanner() {
+            if(html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().then(() => {
+                    qrScannerModal.classList.add('hidden');
+                }).catch(err => console.log("QR scanner stop failed", err));
+            } else {
+                 qrScannerModal.classList.add('hidden');
+            }
+        }
+
+        function showMemberCard(member) {
+            const displayArea = document.getElementById('card-display-area');
+            const cardHtml = `
+                <div id="card-to-process" class="bg-white p-4">
+                    <div class="flex items-center justify-center mb-4">
+                        <i class="ph-bold ph-barbell text-3xl text-black"></i>
+                        <h2 class="text-xl font-bold ml-2">FIT TRACK</h2>
+                    </div>
+                    <h3 class="text-2xl font-bold">${member.firstname} ${member.lastname}</h3>
+                    <p class="text-gray-600 mb-4">Membre #${member.id.substring(0, 6)}</p>
+                    <canvas id="qr-canvas"></canvas>
+                </div>
+            `;
+            displayArea.innerHTML = cardHtml;
+            
+            if (typeof QRCode !== 'undefined') {
+                QRCode.toCanvas(document.getElementById('qr-canvas'), member.id, { width: 200 }, function (error) {
+                    if (error) {
+                        console.error(error);
+                        showAlert("Erreur lors de la génération du QR code.", "error");
+                        return;
+                    }
+                    cardModal.classList.remove('hidden');
+                    
+                    document.getElementById('download-card-btn').onclick = () => {
+                         html2canvas(document.getElementById('card-to-process')).then(canvas => {
+                            const link = document.createElement('a');
+                            link.download = `carte_membre_${member.firstname}_${member.lastname}.png`;
+                            link.href = canvas.toDataURL('image/png');
+                            link.click();
+                        });
+                    };
+
+                    document.getElementById('print-card-btn-action').onclick = () => {
+                        document.body.classList.add('printing');
+                        window.print();
+                        document.body.classList.remove('printing');
+                    };
+                });
+            } else {
+                console.error("QRCode library is not loaded.");
+                showAlert("Impossible de générer le QR code. Veuillez recharger la page.", "error");
+            }
+        }
+        
+        // --- FINANCE, DASHBOARD & REPORTS ---
+        function updateDashboard() {
+            const now = new Date();
+            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+            
+            let activeCount = 0;
+            let expiringCount = 0;
+            let newThisMonthCount = 0;
+
+            allMembers.forEach(member => {
+                const statusKey = getMemberStatus(member).key;
+                if (statusKey === 'active') {
+                    activeCount++;
+                }
+                if (statusKey === 'expiring') {
+                    expiringCount++;
+                }
+                if (member.createdAt && member.createdAt.toDate() >= startOfMonth) {
+                    newThisMonthCount++;
+                }
+            });
+
+            document.getElementById('db-active-members').textContent = activeCount;
+            document.getElementById('db-expiring-soon').textContent = expiringCount;
+            document.getElementById('db-new-this-month').textContent = newThisMonthCount;
+        }
+
+        function updateFinanceDashboard() {
+            const now = new Date();
+            const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const weekStart = new Date(todayStart);
+            weekStart.setDate(weekStart.getDate() - (weekStart.getDay() || 7) + 1); // Start on Monday
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+            let revenueToday = 0;
+            let revenueWeek = 0;
+            let revenueMonth = 0;
+
+            allPayments.forEach(p => {
+                if (!p.date_paiement) return;
+                const paymentDate = p.date_paiement.toDate();
+                if (paymentDate >= todayStart) revenueToday += p.montant;
+                if (paymentDate >= weekStart) revenueWeek += p.montant;
+                if (paymentDate >= monthStart) revenueMonth += p.montant;
+            });
+            
+            const formatter = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' });
+            const format = (val) => formatter.format(val).replace('FCFA', '').trim() + ' FCFA';
+            
+            document.getElementById('db-revenue-today').textContent = format(revenueToday);
+            document.getElementById('db-revenue-week').textContent = format(revenueWeek);
+            document.getElementById('db-revenue-month').textContent = format(revenueMonth);
+        }
+
+        function renderTransactionsList(payments) {
+            const container = document.getElementById('transactions-list');
+            const noTransacMsg = document.getElementById('no-transactions-message');
+            container.innerHTML = '';
+
+            if(payments.length === 0) {
+                noTransacMsg.classList.remove('hidden');
+                return;
+            }
+            noTransacMsg.classList.add('hidden');
+
+            const formatter = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' });
+            payments.forEach(p => {
+                const pDiv = document.createElement('div');
+                pDiv.className = 'flex justify-between items-center p-2 rounded-md hover:bg-slate-100';
+                pDiv.innerHTML = `
+                    <div class="flex-grow">
+                        <p class="font-semibold">${p.membre_nom_complet}</p>
+                        <p class="text-sm text-slate-500">${p.description} - ${p.date_paiement ? p.date_paiement.toDate().toLocaleDateString('fr-FR') : 'Date N/A'}</p>
+                    </div>
+                    <p class="font-bold text-green-600 mr-4">${formatter.format(p.montant)}</p>
+                    <button class="delete-transaction-btn text-slate-400 hover:text-red-600 p-1" data-id="${p.id}">
+                        <i class="ph-bold ph-trash text-lg"></i>
+                    </button>
+                `;
+                container.appendChild(pDiv);
+            });
+        }
+        
+        async function downloadReport() {
+            const type = document.getElementById('report-type').value;
+            let startDate = document.getElementById('report-start-date').valueAsDate;
+            let endDate = document.getElementById('report-end-date').valueAsDate;
+            
+            if (!startDate || !endDate) {
+                await showAlert("Veuillez sélectionner une date de début et de fin.", "error");
+                return;
+            }
+            // End date should be inclusive
+            endDate.setHours(23, 59, 59, 999);
+
+            let data;
+            let headers;
+            let filename;
+
+            if (type === 'payments') {
+                headers = ['Date', 'Membre', 'Description', 'Montant'];
+                data = allPayments
+                    .filter(p => {
+                        if (!p.date_paiement) return false;
+                        const pDate = p.date_paiement.toDate();
+                        return pDate >= startDate && pDate <= endDate;
+                    })
+                    .map(p => [
+                        p.date_paiement.toDate().toLocaleDateString('fr-FR'),
+                        p.membre_nom_complet,
+                        p.description,
+                        p.montant
+                    ]);
+                filename = `Rapport_Financier_${startDate.toISOString().split('T')[0]}.csv`;
+            } else {
+                 headers = ['Nom', 'Prénom', 'Téléphone', 'Email', 'Type', 'Statut', 'Date Fin / Séances Restantes'];
+                 data = allMembers
+                    .map(m => {
+                        const statusInfo = getMemberStatus(m);
+                        const value = m.memberType === 'subscription' ? (m.date_fin_abonnement ? m.date_fin_abonnement.toDate().toLocaleDateString('fr-FR') : 'N/A') : m.seances_restantes;
+                        return [m.lastname, m.firstname, m.phone, m.email, m.memberType, statusInfo.status, value];
+                    });
+                filename = `Liste_Membres_${new Date().toISOString().split('T')[0]}.csv`;
+            }
+
+            if(data.length === 0) {
+                await showAlert("Aucune donnée à exporter pour la période sélectionnée.", "info");
+                return;
+            }
+            
+            exportToCsv(filename, [headers, ...data]);
+        }
+
+        function exportToCsv(filename, rows) {
+            const processRow = (row) => {
+                let finalVal = '';
+                for (let j = 0; j < row.length; j++) {
+                    let innerValue = row[j] === null || row[j] === undefined ? '' : String(row[j]);
+                    if (String(row[j]).includes(',')) {
+                        innerValue = '"' + innerValue.replace(/"/g, '""') + '"';
+                    }
+                    if (j > 0) finalVal += ';';
+                    finalVal += innerValue;
+                }
+                return finalVal + '\n';
+            };
+
+            let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; // BOM for Excel
+            rows.forEach(row => {
+                csvContent += processRow(row);
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", filename);
+            document.body.appendChild(link); 
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // --- START APP ---
+        document.addEventListener('DOMContentLoaded', startApp);
+
+    </script>
+</body>
+</html>
+
